@@ -444,6 +444,8 @@ def ezville_loop(config):
                                     setT = str(int(packet[16 + 4 * rid:18 + 4 * rid], 16))
                                     curT = str(int(packet[18 + 4 * rid:20 + 4 * rid], 16))
                                     
+                                    # 난방 꺼짐/외출 어느 쪽도 아닌 상태(둘 다 0)면 onoff가 정의되지 않아 오류가 나던 문제 방지
+                                    onoff = None
                                     if onoff_state[8 - rid ] == '1':
                                         onoff = 'heat'
                                     # 외출 모드는 off로 
@@ -454,7 +456,8 @@ def ezville_loop(config):
 #                                    else:
 #                                        onoff = 'off'
 
-                                    await update_state(name, 'power', rid, src, onoff)
+                                    if onoff is not None:
+                                        await update_state(name, 'power', rid, src, onoff)
                                     await update_state(name, 'curTemp', rid, src, curT)
                                     await update_state(name, 'setTemp', rid, src, setT)
                                     
@@ -906,9 +909,16 @@ def ezville_loop(config):
         nonlocal force_target_time
         nonlocal force_stop_time
         nonlocal FORCE_UPDATE
+        nonlocal RESIDUE
         
         while True:
-            await process_message()                    
+            # 비정상 패킷 하나 때문에 상태 업데이트 루프 전체가 죽지 않도록 예외 처리
+            # (루프가 죽으면 MSG_QUEUE가 계속 쌓여 메모리가 늘어남)
+            try:
+                await process_message()
+            except Exception as e:
+                RESIDUE = ''
+                log('[ERROR] 메시지 처리 오류, 해당 메시지는 건너뜁니다: {}: {}'.format(type(e).__name__, e))
             
             timestamp = time.time()
             
