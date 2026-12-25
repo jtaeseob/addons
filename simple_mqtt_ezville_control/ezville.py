@@ -1,5 +1,6 @@
 import paho.mqtt.client as mqtt
 import json
+import math
 import time
 import asyncio
 import threading
@@ -675,7 +676,13 @@ def ezville_loop(config):
                             log('[DEBUG] Queued ::: sendcmd: {}, recvcmd: {}, statcmd: {}'.format(sendcmd, recvcmd, statcmd))
                                     
                     elif topics[2] == 'setTemp':                            
-                        value = int(float(value))
+                        # 월패드는 1도 단위만 지원. Google Home(Matter)처럼 0.5도씩 바꾸는 앱에서
+                        # 한 번 누르면 1도가 바뀌도록, 현재 설정온도에서 바꾸려는 방향으로 올림/내림
+                        target = float(value)
+                        if cur_state is not None and target > float(cur_state):
+                            value = math.ceil(target)
+                        else:
+                            value = math.floor(target)
    
                         sendcmd = checksum('F7' + RS485_DEVICE[device]['target']['id'] + '1' + str(idx) + RS485_DEVICE[device]['target']['cmd'] + '01' + "{:02X}".format(value) + '0000')
                         recvcmd = 'F7' + RS485_DEVICE[device]['target']['id'] + '1' + str(idx) + RS485_DEVICE[device]['target']['ack']
